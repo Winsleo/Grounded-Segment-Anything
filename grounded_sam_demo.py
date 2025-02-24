@@ -140,15 +140,15 @@ def save_mask_data(output_dir, mask_list, box_list, label_list):
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser("Grounded-Segment-Anything Demo", add_help=True)
-    parser.add_argument("--config", type=str, required=True, help="path to config file")
+    parser.add_argument("--config", type=str, default="./GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py", help="path to config file")
     parser.add_argument(
-        "--grounded_checkpoint", type=str, required=True, help="path to checkpoint file"
+        "--grounded_checkpoint", type=str, default="./groundingdino_swint_ogc.pth", help="path to checkpoint file"
     )
     parser.add_argument(
         "--sam_version", type=str, default="vit_h", required=False, help="SAM ViT version: vit_b / vit_l / vit_h"
     )
     parser.add_argument(
-        "--sam_checkpoint", type=str, required=False, help="path to sam checkpoint file"
+        "--sam_checkpoint", type=str, default="./sam_vit_h_4b8939.pth", help="path to sam checkpoint file"
     )
     parser.add_argument(
         "--sam_hq_checkpoint", type=str, default=None, help="path to sam-hq checkpoint file"
@@ -159,7 +159,7 @@ if __name__ == "__main__":
     parser.add_argument("--input_image", type=str, required=True, help="path to image file")
     parser.add_argument("--text_prompt", type=str, required=True, help="text prompt")
     parser.add_argument(
-        "--output_dir", "-o", type=str, default="outputs", required=True, help="output directory"
+        "--output_dir", "-o", type=str, default="./outputs", help="output directory"
     )
 
     parser.add_argument("--box_threshold", type=float, default=0.3, help="box threshold")

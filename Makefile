@@ -5,6 +5,8 @@
 # Check if nvcc is installed
 NVCC := $(shell which nvcc)
 BASE_IMAGE := "winsleo/vnc-desktop:pytorch2.1.2-cuda12.1-cudnn8-devel"
+SAM_DATA_DIR ?= /workspace/dataset
+
 ifeq ($(NVCC),)
 	# NVCC not found
 	USE_CUDA := 0
@@ -60,7 +62,9 @@ endif
 		--publish=6081:6080 \
 		-v /tmp/.X11-unix:/tmp/.X11-unix \
 		-v "${PWD}":/workspace/Grounded-Segment-Anything \
+		-v "${SAM_DATA_DIR}":/workspace/dataset \
 		-e DISPLAY=$DISPLAY \
 		gsa:v0
+
 clean:
 	docker rm -f gsa

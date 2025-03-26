@@ -161,5 +161,6 @@ if __name__ == '__main__':
         cv2.imwrite(os.path.join(semantic_dir, image_name + ".png"), semantic_mask)
         cv2.imwrite(os.path.join(instance_dir, image_name + ".png"), instance_mask)
 
-    with open(os.path.join(semantic_dir, 'category_map.json'), 'w') as f:
+    with open(os.path.join(output_dir, 'category_map.json'), 'w') as f:
+        category_map = dict(map(reversed, category_map.items()))
         json.dump(category_map, f)

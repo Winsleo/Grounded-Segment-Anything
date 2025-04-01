@@ -18,7 +18,7 @@ endif
 
 # Add the list of supported ARCHs
 ifeq ($(USE_CUDA), 1)
-	TORCH_CUDA_ARCH_LIST := "5.0;6.0;6.1;7.0;7.5;8.0;8.6+PTX"
+	TORCH_CUDA_ARCH_LIST := "5.0;6.0;6.1;7.0;7.5;8.0;8.6;8.7;8.9+PTX"
 	BUILD_MESSAGE := "I will try to build the image with CUDA support"
 else
 	TORCH_CUDA_ARCH_LIST :=

@@ -83,10 +83,12 @@ if __name__ == '__main__':
     semantic_dir = output_dir + "/semantic"
     instance_dir = output_dir + "/instance"
     debug_dir = output_dir + "/debug"
+    nothing_dir = debug_dir + "/nothing"
     # make sure the output directory exists
     os.makedirs(semantic_dir, exist_ok=True)
     os.makedirs(instance_dir, exist_ok=True)
     os.makedirs(debug_dir, exist_ok=True)
+    os.makedirs(nothing_dir, exist_ok=True)
 
     # initialize GroundingDINO
     model = load_model(config_file, grounded_checkpoint)
@@ -127,6 +129,7 @@ if __name__ == '__main__':
             print(phrases)
 
         if len(boxes) == 0:
+            cv2.imwrite(os.path.join(nothing_dir, image_name + ".png"), annotated_frame)
             continue
         transformed_boxes = predictor.transform.apply_boxes_torch(boxes, image_source.shape[:2])
         predictor.set_image(np.asarray(image_source))
@@ -155,8 +158,8 @@ if __name__ == '__main__':
             merged_logits[update_mask] = logit_value
         # Convert the merged mask to an RGB image
         mask_img = np.zeros((masks.shape[-2], masks.shape[-1], 3), dtype=np.uint8)
-        mask_img[semantic_mask > 0] = [255, 0, 0]  # Blue color for foreground mask
-        annotated_mask = cv2.addWeighted(annotated_frame, 0.8, mask_img, 0.2, 0)
+        mask_img[semantic_mask > 0] = [0, 0, 255]  # Blue color for foreground mask
+        annotated_mask = cv2.addWeighted(annotated_frame, 0.7, mask_img, 0.3, 0)
         cv2.imwrite(os.path.join(debug_dir, image_name + ".png"), annotated_mask)
         cv2.imwrite(os.path.join(semantic_dir, image_name + ".png"), semantic_mask)
         cv2.imwrite(os.path.join(instance_dir, image_name + ".png"), instance_mask)

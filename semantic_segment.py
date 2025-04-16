@@ -5,6 +5,7 @@ import numpy as np
 import cv2
 import torch
 import torchvision
+from torchvision.ops import box_convert
 # Grounding DINO
 from groundingdino.util.inference import load_model, load_image, predict, annotate
 # segment anything
@@ -23,10 +24,13 @@ def get_file_in_dir(dir_path, file_type):
 
 def cxcywh_to_xyxy(boxes, size):
     h, w = size[0], size[1]
-    for i in range(len(boxes)):
-        boxes[i] = boxes[i] * torch.Tensor([w, h, w, h])
-        boxes[i][:2] -= boxes[i][2:] / 2
-        boxes[i][2:] += boxes[i][:2]
+    # for i in range(len(boxes)):
+    # boxes[i] = boxes[i] * torch.Tensor([w, h, w, h])
+    # boxes[i][:2] -= boxes[i][2:] / 2
+    # boxes[i][2:] += boxes[i][:2]
+    boxes = boxes * torch.Tensor([w, h, w, h])
+    xyxy = torchvision.ops.box_convert(boxes=boxes, in_fmt="cxcywh", out_fmt="xyxy")
+    return xyxy
 
 
 if __name__ == '__main__':
@@ -104,7 +108,7 @@ if __name__ == '__main__':
     image_paths.sort()
     for image_path in image_paths:
         image_source, image = load_image(image_path)
-        boxes, logits, phrases = predict(
+        boxes_cxcywh, logits, phrases = predict(
             model=model,
             image=image,
             caption=text_prompt,
@@ -114,24 +118,28 @@ if __name__ == '__main__':
         )
 
         image_name = os.path.splitext(os.path.basename(image_path))[0]
-        cxcywh_to_xyxy(boxes, image_source.shape)
+
+        boxes_xyxy = cxcywh_to_xyxy(boxes_cxcywh, image_source.shape)
         if use_nms:
             # use NMS to handle overlapped boxes
-            print(f"Before NMS: {boxes.shape[0]} boxes")
+            print(f"Before NMS: {boxes_xyxy.shape[0]} boxes")
             nms_idx = (
-                torchvision.ops.nms(boxes, logits, iou_threshold).numpy().tolist()
+                torchvision.ops.nms(boxes_xyxy, logits, iou_threshold).numpy().tolist()
             )
-            print(f"After NMS: {boxes.shape[0]} boxes")
-            boxes = boxes[nms_idx]
+            print(f"After NMS: {boxes_xyxy.shape[0]} boxes")
+            boxes_xyxy = boxes_xyxy[nms_idx]
+            boxes_cxcywh = boxes_cxcywh[nms_idx]
             logits = logits[nms_idx]
             phrases = [phrases[idx] for idx in nms_idx]
-            print(phrases)
-        annotated_frame = annotate(image_source=image_source, boxes=boxes, logits=logits, phrases=phrases)
 
-        if len(boxes) == 0:
+        annotated_frame = annotate(image_source=image_source, boxes=boxes_cxcywh, logits=logits, phrases=phrases)
+        print(phrases)
+
+        if len(boxes_xyxy) == 0:
             cv2.imwrite(os.path.join(nothing_dir, image_name + ".png"), annotated_frame)
             continue
-        transformed_boxes = predictor.transform.apply_boxes_torch(boxes, image_source.shape[:2])
+
+        transformed_boxes = predictor.transform.apply_boxes_torch(boxes_xyxy, image_source.shape[:2])
         predictor.set_image(np.asarray(image_source))
         masks, ious, low_res_masks = predictor.predict_torch(
             point_coords=None,

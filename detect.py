@@ -7,20 +7,7 @@ import torch
 import torchvision
 # Grounding DINO
 from groundingdino.util.inference import load_model, load_image, predict, annotate
-
-
-def get_file_in_dir(dir_path, file_type):
-    all_files = os.listdir(dir_path)
-    desired_type_files = [os.path.join(dir_path, file) for file in all_files if file.endswith(file_type)]
-    return desired_type_files
-
-
-def cxcywh_to_xyxy(boxes, size):
-    h, w = size[0], size[1]
-    for i in range(len(boxes)):
-        boxes[i] = boxes[i] * torch.Tensor([w, h, w, h])
-        boxes[i][:2] -= boxes[i][2:] / 2
-        boxes[i][2:] += boxes[i][:2]
+from semantic_segment import get_file_in_dir, cxcywh_to_xyxy
 
 
 def high_contrast_color():
@@ -84,12 +71,12 @@ if __name__ == '__main__':
 
     # predict each image in the input directory
     category_map = {'background': 0}  # category mapping dictionary
-    color_map = {'background': [255, 255, 255]}  # color mapping dictionary
+    color_map = [[255, 255, 255]]  # color mapping dictionary
     image_paths = get_file_in_dir(args.input_dir, 'png')
     image_paths.sort()
     for image_path in image_paths:
         image_source, image = load_image(image_path)
-        boxes, logits, phrases = predict(
+        boxes_cxcywh, logits, phrases = predict(
             model=model,
             image=image,
             caption=text_prompt,
@@ -99,51 +86,51 @@ if __name__ == '__main__':
         )
 
         image_name = os.path.splitext(os.path.basename(image_path))[0]
-        cxcywh_to_xyxy(boxes, image_source.shape)
+
+        boxes_xyxy = cxcywh_to_xyxy(boxes_cxcywh, image_source.shape)
         if use_nms:
             # use NMS to handle overlapped boxes
-            print(f"Before NMS: {boxes.shape[0]} boxes")
+            print(f"Before NMS: {boxes_xyxy.shape[0]} boxes")
             nms_idx = (
-                torchvision.ops.nms(boxes, logits, iou_threshold).numpy().tolist()
+                torchvision.ops.nms(boxes_xyxy, logits, iou_threshold).numpy().tolist()
             )
-            print(f"After NMS: {boxes.shape[0]} boxes")
-            boxes = boxes[nms_idx]
+            print(f"After NMS: {boxes_xyxy.shape[0]} boxes")
+            boxes_xyxy = boxes_xyxy[nms_idx]
+            boxes_cxcywh = boxes_cxcywh[nms_idx]
             logits = logits[nms_idx]
             phrases = [phrases[idx] for idx in nms_idx]
 
-        annotated_frame = annotate(image_source=image_source, boxes=boxes, logits=logits, phrases=phrases)
+        annotated_frame = annotate(image_source=image_source, boxes=boxes_cxcywh, logits=logits, phrases=phrases)
         print(phrases)
 
-        if len(boxes) == 0:
+        if len(boxes_xyxy) == 0:
             cv2.imwrite(os.path.join(nothing_dir, image_name + ".png"), annotated_frame)
             continue
 
         # Initialize the merged mask and corresponding logits
         semantic_mask = np.zeros(image_source.shape[:2], dtype=np.uint8)
         merged_logits = np.full(image_source.shape[:2], -np.inf)
-        for idx, box in enumerate(boxes):
+        for idx, box in enumerate(boxes_xyxy):
             logit_value = logits[idx].item()
             label = phrases[idx]
             x0, y0, x1, y1 = map(int, box)
-            x0 = max(0, x0)
-            y0 = max(0, y0)
-            x1 = min(image_source.shape[1], x1)
-            y1 = min(image_source.shape[0], y1)
+            x0, y0 = max(0, x0), max(0, y0)
+            x1, y1 = min(image_source.shape[1], x1), min(image_source.shape[0], y1)
             box_mask = np.zeros(image_source.shape[:2], dtype=np.uint8)
             box_mask[y0:y1, x0:x1] = 1
             if label not in category_map:
                 category_map[label] = len(category_map)
-                color_map[label] = high_contrast_color()
+                color_map.append(high_contrast_color())
             # Find positions where the current mask is True and logits are larger
             update_mask = np.logical_and(box_mask, logit_value > merged_logits)
             # Update the merged mask and corresponding logits
             semantic_mask[update_mask] = category_map[label]
             merged_logits[update_mask] = logit_value
         # Convert the merged mask to an RGB image
-        mask_img = np.zeros((image_source.shape[0], image_source.shape[1], 3), dtype=np.uint8)
-        for label, color in color_map.items():
-            mask_img[semantic_mask == label] = color
+        mask_img = np.array(color_map, dtype=np.uint8)[semantic_mask]
         annotated_mask = cv2.addWeighted(annotated_frame, 0.7, mask_img, 0.3, 0)
+        background_mask = (semantic_mask == 0)
+        annotated_mask[background_mask] = annotated_frame[background_mask]
         cv2.imwrite(os.path.join(debug_dir, image_name + ".png"), annotated_mask)
         cv2.imwrite(os.path.join(semantic_dir, image_name + ".png"), semantic_mask)
 

@@ -114,7 +114,6 @@ if __name__ == '__main__':
         )
 
         image_name = os.path.splitext(os.path.basename(image_path))[0]
-        annotated_frame = annotate(image_source=image_source, boxes=boxes, logits=logits, phrases=phrases)
         cxcywh_to_xyxy(boxes, image_source.shape)
         if use_nms:
             # use NMS to handle overlapped boxes
@@ -127,6 +126,7 @@ if __name__ == '__main__':
             logits = logits[nms_idx]
             phrases = [phrases[idx] for idx in nms_idx]
             print(phrases)
+        annotated_frame = annotate(image_source=image_source, boxes=boxes, logits=logits, phrases=phrases)
 
         if len(boxes) == 0:
             cv2.imwrite(os.path.join(nothing_dir, image_name + ".png"), annotated_frame)
@@ -165,5 +165,4 @@ if __name__ == '__main__':
         cv2.imwrite(os.path.join(instance_dir, image_name + ".png"), instance_mask)
 
     with open(os.path.join(output_dir, 'category_map.json'), 'w') as f:
-        category_map = dict(map(reversed, category_map.items()))
         json.dump(category_map, f)
